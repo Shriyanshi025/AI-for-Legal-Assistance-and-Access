@@ -1,6 +1,6 @@
 # AI for Legal Assistance & Access
 
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/Shriyanshi025/AI-for-Legal-Assistance-and-Access)
+[![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-3776AB?style=for-the-badge&logo=bookstack&logoColor=white)](https://deepwiki.com/Shriyanshi025/AI-for-Legal-Assistance-and-Access)
 
 > A privacy-focused, grounded Retrieval-Augmented Generation (RAG) platform for analyzing legal PDFs and answering questions with traceable page and chunk citations.
 
