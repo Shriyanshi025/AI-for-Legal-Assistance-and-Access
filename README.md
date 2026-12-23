@@ -1,218 +1,258 @@
 # AI for Legal Assistance & Access
 
-## Overview
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/Shriyanshi025/AI-for-Legal-Assistance-and-Access)
 
-**AI for Legal Assistance & Access** is an end-to-end, privacy-focused legal document analysis and question-answering platform. It allows users to upload legal PDF documents, process and index their contents through a multi-stage pipeline, and ask legal questions that yield grounded answers backed by page- and chunk-level citations.
+> A privacy-focused, grounded Retrieval-Augmented Generation (RAG) platform for analyzing legal PDFs and answering questions with traceable page and chunk citations.
 
----
+## Project at a Glance
 
-## Problem
+| | |
+| :--- | :--- |
+| **Purpose** | Analyze legal documents and retrieve evidence-backed answers |
+| **Backend** | Java 21, Spring Boot 3.4.1, PostgreSQL + `pgvector` |
+| **Frontend** | React 18, TypeScript, Vite |
+| **AI** | Google Gemini embeddings and grounded answer generation |
+| **Source traceability** | Page number, chunk index, and source excerpt |
 
-Legal contracts, agreements, and regulatory documents are often complex, lengthy, and difficult to navigate. Non-experts and legal professionals alike spend substantial time searching for specific clauses, notice periods, termination conditions, or compliance mandates. Generic AI language models frequently hallucinate or generate plausible-sounding answers without providing verifiable source evidence, introducing risk in legal contexts.
+## Navigate
 
----
+- [Why This Project](#why-this-project)
+- [What It Can Do](#what-it-can-do)
+- [How It Works](#how-it-works)
+- [Architecture](#architecture)
+- [Technology Stack](#technology-stack)
+- [API Overview](#api-overview)
+- [Run Locally](#run-locally)
+- [Project Structure](#project-structure)
+- [Limits and Future Work](#limits-and-future-work)
+- [Disclaimer](#disclaimer)
 
-## Solution
+## Why This Project
 
-This platform addresses legal document complexity through a **Grounded Retrieval-Augmented Generation (RAG)** pipeline. By combining deterministic text chunking, 768-dimensional vector embeddings, PostgreSQL `pgvector` similarity search, and a strict citation validation engine, the system ensures that generated legal answers are directly derived from and traceable back to exact pages and chunks of the user's uploaded document.
+Legal contracts and regulatory documents are often long and difficult to navigate. Finding a notice period, termination clause, or compliance requirement can take substantial time, while generic AI answers may be plausible but unsupported.
 
----
+**AI for Legal Assistance & Access** is designed to keep answers grounded: the system searches the uploaded document, retrieves relevant chunks, and validates the generated answer against the source text before presenting it.
 
-## Key Capabilities
+## What It Can Do
 
-* **Legal Document Upload**: Secure PDF document upload and metadata tracking.
-* **PDF Text Extraction**: Machine-readable text extraction with page boundary preservation (Apache PDFBox).
-* **Deterministic Text Chunking**: Page-aware legal clause and section chunking with configurable overlap.
-* **Semantic Embedding Generation**: Google Gemini 768-dimensional L2-normalized vector embeddings (`gemini-embedding-001`).
-* **Vector Similarity Search**: High-performance PostgreSQL + `pgvector` cosine similarity search.
-* **Relevance Gating**: Configurable minimum similarity threshold (0.35) preventing weak or unrelated context from invoking LLM generation.
-* **Grounded Legal Answer Generation**: Fact-based legal answer synthesis using Google Gemini (`gemini-3.5-flash`).
-* **Source Provenance & Citation Validation**: Strict verification mapping output citations to backend database records (`pageNumber`, `chunkIndex`, `excerpt`).
-* **Insufficient Context Detection**: Deterministic fallback messaging when a document does not contain relevant information to answer a query.
-* **Interactive Web Interface**: Modern, responsive React + TypeScript frontend with drag-and-drop upload, pipeline status tracking, and citation cards.
+- Upload and track legal PDF documents.
+- Preserve extracted text with page boundaries.
+- Split documents into deterministic, overlapping chunks.
+- Generate 768-dimensional Gemini embeddings.
+- Search the current document with PostgreSQL `pgvector` cosine similarity.
+- Decline weak or unrelated matches instead of generating unsupported answers.
+- Display answers with page, chunk, and excerpt citations.
+- Offer a responsive React interface with drag-and-drop upload and pipeline status tracking.
 
----
+<details>
+<summary><strong>Legal-specific safeguards</strong></summary>
 
-## System Architecture
+1. **Assistance, not representation:** The application is intended to help users navigate their own documents.
+2. **Strict grounding:** The model is instructed to answer only from retrieved document context.
+3. **Verifiable provenance:** Citations expose the exact page number, chunk index, and source excerpt.
+4. **Insufficient-context protection:** A relevance gate rejects weak matches and avoids calling the LLM.
+5. **Server-side secrets:** Gemini credentials remain on the backend and are not exposed to the browser.
 
-```text
-Legal PDF Document
-        ↓
-POST /api/documents (Upload & Supabase Storage)
-        ↓
-POST /api/documents/{id}/extract (Apache PDFBox Page Text Extraction)
-        ↓
-POST /api/documents/{id}/chunks (Legal Text Chunking)
-        ↓
-POST /api/documents/{id}/embeddings (Gemini 768-d Vector Embeddings)
-        ↓
-PostgreSQL + pgvector (Semantic Storage & Indexing)
-        ↓
-POST /api/documents/{id}/ask (User Question)
-        ↓
-Cosine Similarity Retrieval (Document-Scoped Search)
-        ↓
-Relevance Gate (minSimilarity >= 0.35)
-        ↓
-Gemini Grounded Answer Generation (gemini-3.5-flash)
-        ↓
-Backend Citation Validation (Source Provenance Mapping)
-        ↓
-Legal Answer + Page & Chunk Citations
+</details>
+
+## How It Works
+
+```mermaid
+flowchart LR
+    A[Upload legal PDF] --> B[Extract page text]
+    B --> C[Create document chunks]
+    C --> D[Generate Gemini embeddings]
+    D --> E[(PostgreSQL + pgvector)]
+    F[Ask a question] --> G[Embed question]
+    G --> H[Cosine similarity search]
+    H --> I{Meets 0.35 relevance gate?}
+    I -- No --> J[Insufficient-context response]
+    I -- Yes --> K[Build grounded context]
+    K --> L[Gemini answer generation]
+    L --> M[Validate citations]
+    M --> N[Answer + source citations]
 ```
 
----
+## Architecture
+
+```text
+Legal PDF
+    |
+    v
+POST /api/documents                       Upload and store metadata
+    |
+    v
+POST /api/documents/{id}/extract          Apache PDFBox page extraction
+    |
+    v
+POST /api/documents/{id}/chunks           Page-aware deterministic chunking
+    |
+    v
+POST /api/documents/{id}/embeddings       Gemini 768-d vector generation
+    |
+    v
+PostgreSQL + pgvector                    Document-scoped vector storage
+    |
+    v
+POST /api/documents/{id}/ask             Grounded question answering
+    |
+    v
+Similarity retrieval -> relevance gate -> Gemini -> citation validation
+```
 
 ## Technology Stack
 
 ### Backend
-* **Language & Runtime**: Java 21
-* **Framework**: Spring Boot 3.4.1
-* **Build Tool**: Apache Maven
-* **Database**: PostgreSQL with `pgvector` extension
-* **Storage**: Supabase Storage Integration
-* **PDF Processing**: Apache PDFBox 3.0.3
-* **AI Provider**: Google Gemini REST API (`gemini-embedding-001`, `gemini-3.5-flash`)
-* **API Style**: RESTful JSON API
+
+- Java 21
+- Spring Boot 3.4.1
+- Apache Maven
+- PostgreSQL with `pgvector`
+- Supabase Storage
+- Apache PDFBox 3.0.3
+- Google Gemini REST API
+- RESTful JSON APIs
 
 ### Frontend
-* **Framework**: React 18
-* **Language**: TypeScript
-* **Build Tool**: Vite 8
-* **HTTP Client**: Native `fetch` API
-* **Styling**: Vanilla CSS (Custom Properties Design System, Responsive Grid, Glassmorphism UI)
 
----
+- React 18
+- TypeScript
+- Vite
+- Native `fetch` API
+- Custom responsive CSS design system
 
-## Legal-Specific Design
+## API Overview
 
-1. **Assistance over Replacement**: The system is explicitly engineered to **assist** users in analyzing their own uploaded documents. It does not provide automated legal representation or ungrounded legal opinions.
-2. **Strict Grounding Contract**: Prompt instructions constrain the AI to answer strictly based on the provided document context.
-3. **Verifiable Provenance**: Every answer includes detailed citation tags showing:
-   * Exact Page Number (`pageNumber`)
-   * Chunk Index (`chunkIndex`)
-   * Source Excerpt (`excerpt`)
-4. **Insufficient Context Protection**: If top-K vector search results fall below the relevance threshold (0.35), the system declines to invoke the LLM and returns: *"The provided document does not contain enough information to answer this question."*
-
----
-
-## Backend API
-
-| Endpoint | Method | Request Body / Query | Response DTO | Description |
+| Endpoint | Method | Request | Response | Purpose |
 | :--- | :--- | :--- | :--- | :--- |
-| `/api/documents` | `POST` | `multipart/form-data`: `file`, `userId` | `DocumentResponse` | Upload PDF document |
-| `/api/documents` | `GET` | `userId` (query param) | `List<DocumentSummaryResponse>` | List user's documents |
-| `/api/documents/{id}` | `GET` | None | `DocumentResponse` | Fetch document metadata |
-| `/api/documents/{id}/extract` | `POST` | None | `DocumentResponse` | Extract PDF text & pages |
-| `/api/documents/{id}/pages` | `GET` | None | `List<DocumentPageResponse>` | Get extracted pages |
-| `/api/documents/{id}/chunks` | `POST` | None | `List<DocumentChunkResponse>` | Create text chunks |
-| `/api/documents/{id}/chunks` | `GET` | None | `List<DocumentChunkResponse>` | Get text chunks |
-| `/api/documents/{id}/embeddings` | `POST` | None | `List<DocumentChunkResponse>` | Generate 768-d embeddings |
-| `/api/documents/{id}/search` | `POST` | `{"query": "...", "topK": 5}` | `List<SimilaritySearchResultResponse>` | Vector similarity search |
-| `/api/documents/{id}/ask` | `POST` | `{"question": "..."}` | `LegalAnswerResponse` | Ask grounded legal Q&A |
+| `/api/documents` | `POST` | `multipart/form-data`: `file`, `userId` | `DocumentResponse` | Upload a PDF |
+| `/api/documents` | `GET` | `userId` query parameter | `List<DocumentSummaryResponse>` | List documents |
+| `/api/documents/{id}` | `GET` | - | `DocumentResponse` | Get document metadata |
+| `/api/documents/{id}/extract` | `POST` | - | `DocumentResponse` | Extract text and pages |
+| `/api/documents/{id}/pages` | `GET` | - | `List<DocumentPageResponse>` | Read extracted pages |
+| `/api/documents/{id}/chunks` | `POST` | - | `List<DocumentChunkResponse>` | Create text chunks |
+| `/api/documents/{id}/chunks` | `GET` | - | `List<DocumentChunkResponse>` | Read text chunks |
+| `/api/documents/{id}/embeddings` | `POST` | - | `List<DocumentChunkResponse>` | Generate embeddings |
+| `/api/documents/{id}/search` | `POST` | `{"query":"...","topK":5}` | `List<SimilaritySearchResultResponse>` | Search document content |
+| `/api/documents/{id}/ask` | `POST` | `{"question":"..."}` | `LegalAnswerResponse` | Generate a grounded answer |
 
----
+<details>
+<summary><strong>Embedding and citation behavior</strong></summary>
 
-## Frontend
+- Chunk embeddings use `gemini-embedding-001` with `RETRIEVAL_DOCUMENT` task type.
+- Query embeddings use `RETRIEVAL_QUERY` task type.
+- Vectors are 768-dimensional and L2-normalized.
+- PostgreSQL `pgvector` cosine similarity retrieves the top-K chunks.
+- Candidates below the default `app.rag.min-similarity` value of `0.35` are filtered out.
+- The answer service uses `gemini-3.5-flash` and requires exact `[SRC-N]` citation tags.
+- `CitationValidator` cross-references citations with retrieved context before marking an answer grounded.
 
-The frontend is a single-page web application (`legal-assistance-frontend`) built with React and TypeScript. Key features include:
+</details>
 
-* **Document Management Sidebar**: Drag-and-drop uploader, real-time library listing, and status indicators (`UPLOADED`, `PROCESSING`, `READY`, `FAILED`).
-* **One-Click Document Preparation**: Single-click pipeline button executing text extraction, chunking, and embedding generation sequentially.
-* **Legal Q&A Workspace**: Question entry panel with character validation (1000-character limit).
-* **Grounded Answer & Citation Presentation**: Answer container displaying a Grounded Badge (emerald green) or Insufficient Context Alert (amber/orange), accompanied by source citation cards.
-
----
-
-## AI / RAG Pipeline
-
-1. **Embedding Generation**: Uses `gemini-embedding-001` configured with `output_dimensionality = 768` and task type `RETRIEVAL_DOCUMENT` for chunk indexing, and `RETRIEVAL_QUERY` for search queries. Vectors are L2-normalized once inside `GeminiEmbeddingServiceImpl`.
-2. **Relevance Gating**: Retrieves top-K chunks via PostgreSQL `pgvector` cosine similarity (`<=>` operator) and filters out candidates below `app.rag.min-similarity` (default 0.35).
-3. **LLM Generation**: Constructs a bounded system prompt instructing `gemini-3.5-flash` to cite source items using exact `[SRC-N]` tags.
-4. **Citation Validation**: `CitationValidator` cross-references returned citation IDs with internal `RagContext` records. If no valid citations match, `grounded` is set to `false`.
-
----
-
-## Security & Privacy
-
-* **Server-Side Secret Isolation**: `GEMINI_API_KEY` is loaded exclusively on the backend via environment variables or an untracked `.env` file (`spring.config.import=optional:file:.env[.properties]`).
-* **Zero Secret Exposure**: The frontend contains **no** Gemini API keys, SDKs, or direct network calls to Google APIs.
-* **Git Safety**: `.gitignore` rules prevent `.env`, build artifacts (`target/`, `dist/`), and `node_modules/` from being committed.
-* **Prompt Injection Safeguards**: User questions are delimited from document context within prompt templates to prevent prompt injection hijacking.
-
----
-
-## Local Development
+## Run Locally
 
 ### Prerequisites
-* Java 21 JDK
-* Node.js 18+ & npm
-* PostgreSQL database with `pgvector` extension (or Supabase instance)
-* Google Gemini API Key
 
-### 1. Backend Setup
+- Java 21 JDK
+- Node.js 18+ and npm
+- PostgreSQL with the `pgvector` extension, or Supabase
+- A Google Gemini API key
+
+### 1. Configure and start the backend
+
+<details open>
+<summary><strong>Windows (PowerShell)</strong></summary>
 
 ```powershell
 cd legal-assistance-backend
 
-# Create untracked .env file with your secrets
-# (See .env.example for required keys)
-echo "GEMINI_API_KEY=your_gemini_api_key_here" > .env
+# Create an untracked .env file using the required template
+Copy-Item .env.example .env
 
-# Run backend
+# Add your Gemini key to .env
+notepad .env
+
 .\mvnw.cmd spring-boot:run
 ```
+
+</details>
+
+<details>
+<summary><strong>macOS / Linux</strong></summary>
+
+```bash
+cd legal-assistance-backend
+
+cp .env.example .env
+
+# Add GEMINI_API_KEY to .env
+./mvnw spring-boot:run
+```
+
+</details>
+
 The backend starts at `http://localhost:8080`.
 
-### 2. Frontend Setup
+### 2. Start the frontend
 
-```powershell
+```bash
 cd legal-assistance-frontend
-
-# Install dependencies
 npm install
-
-# Start development server
 npm run dev
 ```
+
 The frontend starts at `http://localhost:5173`.
 
----
+> Use the environment variables documented in `legal-assistance-backend/.env.example`; never commit real API keys.
 
 ## Project Structure
 
 ```text
 AI-for-Legal-Assistance-and-Access/
-├── .gitignore                      # Root Git ignore rules
-├── README.md                       # Main project documentation
-├── legal-assistance-backend/       # Spring Boot Java 21 backend application
-│   ├── pom.xml                     # Maven dependencies
-│   ├── .env.example                # Environment variables template
-│   └── src/                        # Spring Boot controllers, services, entities, DTOs
-└── legal-assistance-frontend/      # React 18 + Vite + TypeScript frontend application
-    ├── package.json                # npm dependencies & scripts
-    ├── vite.config.ts              # Vite bundler configuration
-    └── src/                        # React components, views, API client, & CSS styles
+├── README.md
+├── .env.example
+├── Dockerfile
+├── .gitignore
+├── legal-assistance-backend/
+│   ├── pom.xml
+│   ├── .env.example
+│   └── src/
+│       ├── main/java/       # Controllers, services, entities, and DTOs
+│       └── main/resources/  # Configuration and environment templates
+└── legal-assistance-frontend/
+    ├── package.json
+    ├── vite.config.ts
+    └── src/                 # React views, components, API client, and styles
 ```
 
----
+## Security and Privacy
 
-## Current Limitations
+- Gemini API keys are loaded only on the backend.
+- The frontend makes no direct calls to Google Gemini APIs.
+- `.env`, build output, and dependency directories are excluded by Git ignore rules.
+- User questions are delimited from document context to reduce prompt-injection risk.
+- Uploaded document content is stored and processed through the configured database and storage services.
 
-* **Pre-Authentication Contract**: `userId` parameter is currently passed as a temporary pre-authentication query parameter prior to full Spring Security implementation.
-* **Scanned PDF Support**: Text extraction currently relies on PDFBox text streams. Scanned or image-only PDFs without OCR streams will set status to `FAILED`.
-* **Single-Document Scoped Search**: Q&A operates on a per-document basis (`POST /api/documents/{id}/ask`). Multi-document corpus search is planned for future releases.
+## Limits and Future Work
 
----
+<details>
+<summary><strong>Current limitations</strong></summary>
 
-## Future Enhancements
+- The temporary `userId` parameter is not yet replaced by full authenticated identity management.
+- PDF extraction depends on text streams and does not provide OCR for image-only or heavily scanned PDFs.
+- Search is scoped to one uploaded document at a time.
 
-* Integrated OCR pipeline (Tesseract / Cloud Vision) for scanned PDF support.
-* Spring Security JWT authentication context replacing temporary `userId` parameter.
-* Multi-document comparative legal analysis and corpus-wide retrieval.
+</details>
 
----
+<details>
+<summary><strong>Planned enhancements</strong></summary>
+
+- OCR support for scanned documents.
+- Spring Security JWT authentication.
+- Multi-document and comparative corpus search.
+
+</details>
 
 ## Disclaimer
 
-*This application is an AI-powered informational tool designed to assist users in navigating and retrieving information from their own legal documents. It does not provide formal legal advice, legal representation, or binding legal interpretation. Users should consult a qualified legal professional for official advice regarding legal contracts and agreements.*
+> This application is an AI-powered informational tool for navigating and retrieving information from uploaded legal documents. It does not provide formal legal advice, legal representation, or binding legal interpretation. Consult a qualified legal professional for decisions about contracts and legal obligations.
